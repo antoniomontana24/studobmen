@@ -3,7 +3,7 @@ import { MOCK } from '../data/mock';
 import { useAuth } from './AuthContext';
 import type { Listing, NewListingInput, Status } from '../types';
 import { useNotifications } from './NotificationsContext'; 
-import { uid } from '../utils/id';
+import { migrateListing } from '../utils/migrate';
 
 interface Delta { created: Listing[]; removedIds: number[] }
 interface ListingsCtx {
@@ -23,7 +23,8 @@ function load(): Delta {
   try {
     const d: Delta = JSON.parse(localStorage.getItem(KEY) ?? '{"created":[],"removedIds":[]}');
     // blob:-ссылки из старых версий после перезагрузки мертвы — убираем, чтобы показывалась заглушка, а не пустой квадрат
-    d.created = d.created.map((l) => {
+    d.created = d.created.map((raw) => {
+      const l = migrateListing(raw); // dorm → address, состояние → Новое / Б/у
       const images = (l.images ?? (l.image ? [l.image] : [])).filter((u) => !u.startsWith('blob:'));
       return { ...l, images, image: images[0] };
     });
@@ -75,7 +76,7 @@ export function ListingsProvider({ children }: { children: ReactNode }) {
   notif.push({ type: 'moderation',
     title: input.status === 'draft' ? 'Черновик сохранён' : 'Отправлено на модерацию',
     body: input.status === 'draft' ? 'Продолжите оформление в личном кабинете' : 'AI-проверка пройдена, студсовет на связи ~5 минут',
-    link: '/profile', listingId: id });
+    link: '/my-listings', listingId: id });
   return id;
 };
 
@@ -87,14 +88,14 @@ const updateStatus = (id: number, status: Status) => {
     moderation: ['Отправлено на модерацию', 'Проверка студсоветом, ~5 минут'],
   };
   const m = map[status];
-  if (m) notif.push({ type: 'moderation', title: m[0], body: m[1], link: '/profile', listingId: id });
+  if (m) notif.push({ type: 'moderation', title: m[0], body: m[1], link: '/my-listings', listingId: id });
 };
 
 const remove = (id: number) => {
   setDelta((d) => d.created.some((c) => c.id === id)
     ? { ...d, created: d.created.filter((c) => c.id !== id) }
     : { ...d, removedIds: [...d.removedIds, id] });
-  notif.push({ type: 'system', title: 'Объявление удалено', body: 'Карточка больше не видна покупателям', link: '/profile' });
+  notif.push({ type: 'system', title: 'Объявление удалено', body: 'Карточка больше не видна покупателям', link: '/my-listings' });
 };
 
   const value: ListingsCtx = { all, mine, add, update, updateStatus, remove, get: (id) => all.find((l) => l.id === id) };

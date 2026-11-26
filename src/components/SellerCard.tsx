@@ -1,7 +1,5 @@
 import type { ListingDetails } from '../api/listingDetails';
-import { Icon, Rating } from './Icon';
-
-
+import { Rating } from './Icon';
 
 export function SellerCard({ l }: { l: ListingDetails }) {
   const s = l.seller, i = l.sellerInfo;
@@ -15,6 +13,7 @@ export function SellerCard({ l }: { l: ListingDetails }) {
           <Rating value={s.rating} suffix={<small>({i.deals} сделок • {i.reviewsCount} отзывов)</small>} />
         </div>
       </div>
+      <div className="seller-card__info"><b>Адрес передачи:</b> {l.address}<br /><small>На ТПУ Маркете с {i.since}</small></div>
     </section>
   );
 }

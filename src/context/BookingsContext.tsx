@@ -1,18 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { MOCK } from '../data/mock';
 import { uid } from '../utils/id';
+import { migrateBooking } from '../utils/migrate';
 import { useListingsData } from './ListingsContext';
 import { useNotifications } from './NotificationsContext';
 import type { Booking, CancelledBooking, CompletedDeal, Listing } from '../types';
 
 const nowPlus = (h: number, m = 0) => Date.now() + (h * 3600 + m * 60) * 1000;
 const hhmm = () => new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-const shortDorm = (d: string) => d.split(' (')[0];
 
 const START_BOOKING: Booking = (() => {
   const l = MOCK[0];
   return { id: 'TPU-8492', listingId: l.id, sku: `ТПУ-13-${8940 + l.id}`, title: l.title, price: l.price,
-    dorm: l.dorm, seller: l.seller.name, interval: 'Сегодня, 18:30–19:30', expiresAt: nowPlus(3, 42), createdAt: Date.now() };
+    address: l.address, seller: l.seller.name, interval: 'Сегодня, 18:30–19:30', expiresAt: nowPlus(3, 42), createdAt: Date.now() };
 })();
 const START_COMPLETED: CompletedDeal[] = [
   { id: 'TPU-7910', when: 'Вчера 16:40', title: 'Задачник по ТОЭ (Демирчян) + методичка', counterparty: 'Продавец: Екатерина В. (Общ. №19)', price: 350, kind: 'buy', review: 5 },
@@ -34,7 +34,7 @@ const KEY = 'studobmen.bookings';
 
 interface Persist { bookings: Booking[]; completed: CompletedDeal[]; cancelled: CancelledBooking[] }
 function load(): Persist {
-  try { const r = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (r?.bookings) return r; } catch { /* noop */ }
+  try { const r = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (r?.bookings) return { ...r, bookings: r.bookings.map(migrateBooking) }; } catch { /* noop */ }
   return { bookings: [START_BOOKING], completed: START_COMPLETED, cancelled: [] };
 }
 
@@ -47,9 +47,9 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
 
   const createFromListing = useCallback((l: Listing, interval: string) => {
     const b: Booking = { id: uid('TPU').toUpperCase().replace('_', '-'), listingId: l.id, sku: `ТПУ-13-${8940 + l.id}`,
-      title: l.title, price: l.price, dorm: l.dorm, seller: l.seller.name, interval, expiresAt: nowPlus(24), createdAt: Date.now() };
+      title: l.title, price: l.price, address: l.address, seller: l.seller.name, interval, expiresAt: nowPlus(24), createdAt: Date.now() };
     setState((s) => ({ ...s, bookings: [b, ...s.bookings] }));
-    notif.push({ type: 'booking', title: 'Бронь создана', body: `«${l.title}» удерживаем 24 ч без предоплаты. ${shortDorm(l.dorm)}`, listingId: l.id, link: '/profile' });
+    notif.push({ type: 'booking', title: 'Бронь создана', body: `«${l.title}» удерживаем 24 ч без предоплаты. ${l.address}`, listingId: l.id, link: '/my-listings?tab=orders' });
   }, [notif]);
 
   const confirm = useCallback((id: string) => {
@@ -57,13 +57,13 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
       const b = s.bookings.find((x) => x.id === id);
       if (!b) return s;
       const done: CompletedDeal = { id: b.id, when: `Сегодня ${hhmm()}`, title: b.title,
-        counterparty: `Продавец: ${b.seller} (${shortDorm(b.dorm)})`, price: b.price, kind: 'buy' };
+        counterparty: `Продавец: ${b.seller} (${b.address})`, price: b.price, kind: 'buy' };
       return { ...s, bookings: s.bookings.filter((x) => x.id !== id), completed: [done, ...s.completed] };
     });
     const b = state.bookings.find((x) => x.id === id);
     if (b) {
       listings.updateStatus(b.listingId, 'sold');
-      notif.push({ type: 'purchase', title: 'Сделка завершена', body: `«${b.title}» получено. Оставьте отзыв соседу — 5 секунд`, listingId: b.listingId, link: '/profile' });
+      notif.push({ type: 'purchase', title: 'Сделка завершена', body: `«${b.title}» получено. Оставьте отзыв соседу — 5 секунд`, listingId: b.listingId, link: '/my-listings?tab=orders' });
     }
   }, [state.bookings, listings, notif]);
 
@@ -81,7 +81,7 @@ export function BookingsProvider({ children }: { children: ReactNode }) {
       : b) }));
     const b = state.bookings.find((x) => x.id === id);
     if (b) notif.push({ type: 'booking', title: patch.extendHours ? 'Бронь продлена' : 'Время встречи изменено',
-      body: patch.extendHours ? `Держим «${b.title}» ещё ${patch.extendHours} ч` : `Новый слот по «${b.title}»: ${patch.interval}`, listingId: b.listingId, link: '/profile' });
+      body: patch.extendHours ? `Держим «${b.title}» ещё ${patch.extendHours} ч` : `Новый слот по «${b.title}»: ${patch.interval}`, listingId: b.listingId, link: '/my-listings?tab=orders' });
   }, [state.bookings, notif]);
 
   const value = useMemo(() => ({ bookings: state.bookings, completed: state.completed, cancelled: state.cancelled, createFromListing, confirm, cancel, reschedule }),

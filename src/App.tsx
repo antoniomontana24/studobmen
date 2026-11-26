@@ -5,7 +5,7 @@ import { Layout } from './components/Layout';
 import CatalogPage from './pages/CatalogPage';
 import ListingPage from './pages/ListingPage';
 import CreateListingPage from './pages/CreateListingPage';
-import ProfilePage from './pages/ProfilePage';
+import MyListingsPage from './pages/MyListingsPage';
 import ChatsPage from './pages/ChatsPage'; 
 import NotificationsPage from './pages/NotificationsPage';
 import LoginPage from './pages/LoginPage';
@@ -28,8 +28,8 @@ export default function App() {
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="favorites" element={<FavoritesPage />} />
         <Route path="listing/:id" element={<ListingPage />} />
-        <Route path="profile" element={<ProfilePage />} />
-        <Route path="profile/new" element={<CreateListingPage />} />
+        <Route path="my-listings" element={<MyListingsPage />} />
+        <Route path="my-listings/new" element={<CreateListingPage />} />
         <Route path="*" element={<p className="state">Страница не найдена</p>} />
       </Route>
       </Route>

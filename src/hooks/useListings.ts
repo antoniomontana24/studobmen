@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { PAGE_SIZE } from '../api/listings';
 import { useListingsData } from '../context/ListingsContext';
 import type { Filters } from '../types';
+import { conditionMatches } from '../utils/condition';
 
 const PUBLISHED = new Set(['available', 'reserved', 'bookable']);
 
@@ -12,11 +13,10 @@ export function useListings(filters: Filters) {
     const q = filters.search.trim().toLowerCase();
     let rows = all.filter((l) =>
       PUBLISHED.has(l.status) &&
-      (!filters.dorms.length || filters.dorms.includes(l.dorm)) &&
       (!filters.categories.length || filters.categories.includes(l.category)) &&
       l.price >= filters.priceMin && l.price <= filters.priceMax &&
       (!filters.offerTypes.length || filters.offerTypes.includes(l.offerType)) &&
-      (!filters.conditions.length || filters.conditions.includes(l.condition)) &&
+      conditionMatches(filters.conditions, l.condition) &&
       (!filters.onlyAvailable || l.status !== 'reserved') &&
       l.title.toLowerCase().includes(q),
     );

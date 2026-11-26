@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Placeholder } from './Icon';
 
-export function Gallery({ images, dorm }: { images: string[]; dorm: string }) {
+export function Gallery({ images, address }: { images: string[]; address: string }) {
   const [i, setI] = useState(0);
   return (
     <section className="gallery">
@@ -13,7 +13,7 @@ export function Gallery({ images, dorm }: { images: string[]; dorm: string }) {
             <img className="gallery__img" src={images[i]} alt={`Фото ${i + 1} из ${images.length}`} />
           </>
         ) : <Placeholder size={64} />}
-        <span className="chip">{dorm}</span>
+        <span className="chip" title={address}>{address}</span>
         {images.length > 0 && <span className="gallery__count">{images.length} фото</span>}
       </div>
       {images.length > 1 && (

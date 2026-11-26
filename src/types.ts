@@ -1,5 +1,5 @@
 export type OfferType = 'sale' | 'rent' | 'free';
-export type Condition = 'new' | 'excellent' | 'good' | 'parts';
+export type Condition = 'new' | 'used';
 export type Status = 'available' | 'reserved' | 'bookable'| 'moderation' | 'sold' | 'draft'; 
 export type SortKey = 'new' | 'cheap' | 'expensive';
 
@@ -18,7 +18,7 @@ export interface Listing {
   offerType: OfferType;
   condition: Condition;
   category: string;
-  dorm: string;
+  address: string;     // адрес передачи (свободный текст)
   status: Status;
   createdAt: number;
   image?: string;      // обложка (= первое фото), используется в карточках
@@ -28,7 +28,6 @@ export interface Listing {
 
 export interface Filters {
   search: string;
-  dorms: string[];
   categories: string[];
   priceMin: number;
   priceMax: number;
@@ -40,7 +39,7 @@ export interface Filters {
 }
 
 export const DEFAULT_FILTERS: Filters = {
-  search: '', dorms: [], categories: [], priceMin: 0, priceMax: 15000,
+  search: '', categories: [], priceMin: 0, priceMax: 15000,
   offerTypes: [], conditions: [], onlyAvailable: false, sort: 'new', page: 1,
 };
 
@@ -52,7 +51,7 @@ export interface NewListingInput {
   offerType: OfferType;
   condition: Condition;
   category: string;
-  dorm: string;
+  address: string;
   image?: string;
   images?: string[];
   status: Status;
@@ -89,7 +88,7 @@ export interface ChatThread {
 
 export interface Booking {
   id: string; listingId: number; sku: string; title: string; price: number;
-  dorm: string; seller: string; interval: string; expiresAt: number; createdAt: number;
+  address: string; seller: string; interval: string; expiresAt: number; createdAt: number;
 }
 export interface CompletedDeal {
   id: string; when: string; title: string; counterparty: string;

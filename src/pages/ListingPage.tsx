@@ -2,12 +2,11 @@ import { useEffect, useState } from 'react';
 import { useListingsData } from '../context/ListingsContext'; 
 import { Link, useParams } from 'react-router-dom';
 import { fetchListingDetails, type ListingDetails } from '../api/listingDetails';
-import { BuyBox, DealTerms } from '../components/BuyBox';
+import { BuyBox } from '../components/BuyBox';
 import { Gallery } from '../components/Gallery';
 import { Reviews } from '../components/Reviews';
 import { SellerCard } from '../components/SellerCard';
 import { Specs } from '../components/Specs';
-import { Icon } from '../components/Icon';
 import '../styles/listing.css';
 
 export default function ListingPage() {
@@ -32,20 +31,17 @@ useEffect(() => {
       <nav className="crumbs"><Link to="/">Каталог</Link> / {l.category} / <b>{l.title}</b></nav>
       <div className="detail">
         <div className="detail__main">
-          <Gallery images={l.images} dorm={l.dorm} />
-          <div className="moderation"><b className="iconline"><Icon name="shield" size={16} />Проверено AI-модератором ТПУ</b><br /><small>{l.moderation}</small></div>
+          <Gallery images={l.images} address={l.address} />
           <Specs specs={l.specs} />
           <section className="panel">
             <h2>Описание от продавца</h2>
             <p>{l.longDescription}</p>
-            <div className="seller-card__info"><b>Условия передачи и самовывоз:</b><br />{l.pickupNote}</div>
           </section>
           <Reviews listingId={l.id} listingTitle={l.title} seller={l.seller.name} rating={l.seller.rating} reviews={l.reviews} />
         </div>
         <aside className="detail__side">
           <BuyBox l={l} />
           <SellerCard l={l} />
-          <DealTerms />
         </aside>
       </div>
     </>

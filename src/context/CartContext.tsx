@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Listing } from '../types';
+import { migrateListing } from '../utils/migrate';
 
 interface CartCtx {
   items: Listing[];
@@ -15,7 +16,7 @@ const Ctx = createContext<CartCtx | null>(null);
 const KEY = 'studobmen.cart';
 
 function load(): Listing[] {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; }
+  try { return (JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown[]).map(migrateListing); } catch { return []; }
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {

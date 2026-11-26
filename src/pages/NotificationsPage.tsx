@@ -22,7 +22,7 @@ export default function NotificationsPage() {
 
   return (
     <>
-      <nav className="crumbs"><Link to="/">Каталог</Link> / <Link to="/profile">Кабинет</Link> / Уведомления</nav>
+      <nav className="crumbs"><Link to="/">Каталог</Link> / Уведомления</nav>
       <div className="card__row"><h1 className="cart-title">Уведомления {unread > 0 && <span className="tag tag--free">{unread} новых</span>}</h1>
         <div className="ml-card__actions">
           {unread > 0 && <button className="btn btn--ghost" onClick={markAllRead}>Прочитать все</button>}

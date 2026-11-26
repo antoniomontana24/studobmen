@@ -1,12 +1,12 @@
-import { CATEGORIES, DORMS } from '../data/mock';
+import { CATEGORIES } from '../data/mock';
 import { useState } from 'react';
-import type { Condition, Filters, OfferType } from '../types';
+import type { Filters, OfferType } from '../types';
+import { CONDITIONS } from '../utils/condition';
 import { Icon } from './Icon';
 
 interface Props { filters: Filters; onChange: (patch: Partial<Filters>) => void; onReset: () => void }
 
 const OFFERS: [OfferType, string][] = [['sale', 'Продажа'], ['rent', 'Аренда на семестр / сессию'], ['free', 'Отдам даром']];
-const CONDITIONS: [Condition, string][] = [['new', 'Новое / Как из магазина'], ['excellent', 'Отличное'], ['good', 'Хорошее (с следами быта)'], ['parts', 'На запчасти / восстановление']];
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -20,15 +20,6 @@ export function FilterSidebar({ filters: f, onChange, onReset }: Props) {
         <button className="link filters__toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? 'Свернуть' : 'Показать'}<Icon name={open ? 'x' : 'chevronRight'} size={15} /></button>
       </div>
       <div className="filters__body">
-
-      <fieldset>
-        <legend>Общежитие</legend>
-        <div className="dorm-chips">
-          {DORMS.map((d) => (
-            <button key={d} className={f.dorms.includes(d) ? 'is-active' : ''} onClick={() => onChange({ dorms: toggle(f.dorms, d) })}>{d}</button>
-          ))}
-        </div>
-      </fieldset>
 
       <fieldset>
         <legend>Категория</legend>

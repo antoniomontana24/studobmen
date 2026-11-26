@@ -17,6 +17,7 @@ function Actions({ l }: { l: Listing }) {
 
   const addLabel = l.offerType === 'free' ? 'Забрать даром' : l.status === 'bookable' ? 'Забронировать' : 'Купить';
 
+  // Одна кнопка переключается: добавить ↔ убрать, прямо из каталога
   const toggle = inCart ? (
     <button
       className={`btn btn--remove ${l.offerType === 'free' ? 'btn--wide' : ''}`}
@@ -53,7 +54,7 @@ export function ListingCard({ l }: { l: Listing }) {
         <Link to={`/listing/${l.id}`} className="card__imglink" aria-label={l.title}>
           {l.image ? <img src={l.image} alt="" loading="lazy" /> : <Placeholder />}
         </Link>
-        <span className="chip">{l.dorm}</span>
+        <span className="chip" title={l.address}>{l.address}</span>
         {inCart && <span className="chip chip--cart"><Icon name="check" size={13} />В корзине</span>}
         <button
           className={`heart ${inFav ? 'is-active' : ''}`}
@@ -77,7 +78,6 @@ export function ListingCard({ l }: { l: Listing }) {
             <i className="avatar">{l.seller.name[0]}</i>
             {l.seller.name} <Rating value={l.seller.rating} suffix={<small>({l.seller.reviews})</small>} />
           </span>
-          <span className="tag">{l.seller.institute}</span>
         </div>
         <div className="card__actions"><Actions l={l} /></div>
       </div>

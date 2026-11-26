@@ -10,7 +10,7 @@ export default function CreateListingPage() {
 
   return (
     <>
-      <nav className="crumbs"><Link to="/profile">Личный кабинет</Link> / {initial ? 'Редактирование' : 'Подать объявление'}</nav>
+      <nav className="crumbs"><Link to="/my-listings">Мои объявления</Link> / {initial ? 'Редактирование' : 'Подать объявление'}</nav>
       <h1 className="cart-title">{initial ? 'Редактирование объявления' : 'Подать объявление'}</h1>
       <CreateListingForm initial={initial} />
     </>

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Listing } from '../types';
+import { migrateListing } from '../utils/migrate';
 
 interface FavoritesCtx {
   items: Listing[];
@@ -13,7 +14,7 @@ const Ctx = createContext<FavoritesCtx | null>(null);
 const KEY = 'studobmen.favorites';
 
 function load(): Listing[] {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; }
+  try { return (JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown[]).map(migrateListing); } catch { return []; }
 }
 
 export function FavoritesProvider({ children }: { children: ReactNode }) {

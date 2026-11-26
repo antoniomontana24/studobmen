@@ -24,6 +24,7 @@ interface ChatCtx {
   open: (threadId: string) => void;
   close: () => void;
   send: (threadId: string, text: string) => void;
+  remove: (threadId: string) => void;
 }
 
 const Ctx = createContext<ChatCtx | null>(null);
@@ -42,6 +43,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [typingId, setTypingId] = useState<string | null>(null);
   const activeRef = useRef<string | null>(null);
   activeRef.current = activeId;
+  const deletedRef = useRef(new Set<string>()); // удалённые диалоги: отложенный «ответ продавца» для них не приходит
 
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(threads)); } catch { /* noop */ } }, [threads]);
 
@@ -77,6 +79,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     setThreads((p) => p.map((t) => (t.id === threadId ? { ...t, messages: [...t.messages, mine], updatedAt: mine.createdAt } : t)));
     setTypingId(threadId);
     window.setTimeout(() => {
+      if (deletedRef.current.has(threadId)) return;
       const reply: ChatMessage = { id: uid('m'), author: 'seller', text: pick(), createdAt: Date.now() };
       const isActive = activeRef.current === threadId;
       setThreads((p) => p.map((t) => (t.id === threadId
@@ -90,8 +93,17 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }, 1100);
   }, [notif, threads]);
 
+  // Удаление диалога: список, счётчики (unread считается из threads) и localStorage обновляются сами
+  const remove = useCallback((id: string) => {
+    deletedRef.current.add(id);
+    setThreads((p) => p.filter((t) => t.id !== id));
+    setActiveId((a) => (a === id ? null : a));
+    setTypingId((t) => (t === id ? null : t));
+    notif.markByThread(id); // уведомления об этом диалоге больше не считаются непрочитанными
+  }, [notif]);
+
   const unread = threads.reduce((s, t) => s + t.unread, 0);
-  const value: ChatCtx = { threads, activeId, typingId, unread, openForListing, openByListingId, open, close, send };
+  const value: ChatCtx = { threads, activeId, typingId, unread, openForListing, openByListingId, open, close, send, remove };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

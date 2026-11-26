@@ -50,7 +50,7 @@ export function OrdersTab() {
           <div className="card__row"><h2>Активная бронь #{b.id}</h2><span className="badge badge--hold">удержание без предоплаты</span></div>
           <div className="booking__timer"><Icon name="clock" size={18} /> <b><Countdown target={b.expiresAt} /></b> <small>до завершения брони</small></div>
           <div className="booking__item"><Placeholder size={28} />
-            <div><strong>{b.title}</strong><br /><small>{b.sku} · {b.dorm.split(' (')[0]} · оплата на месте</small></div>
+            <div><strong>{b.title}</strong><br /><small>{b.sku} · {b.address} · оплата на месте</small></div>
             <strong className="price">{money(b.price)}</strong></div>
           <ol className="steps">{STEPS.map((s, i) => <li key={s} className={i <= 2 ? 'is-done' : i === 3 ? 'is-current' : ''}><b>{i + 1}.</b> {s}</li>)}</ol>
 

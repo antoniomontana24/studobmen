@@ -6,8 +6,6 @@ import { Icon } from '../components/Icon';
 import { useAuth } from '../context/AuthContext';
 import { validateLogin, validatePassword } from '../utils/auth';
 
-
-
 export default function LoginPage() {
   const { user, login } = useAuth();
   const nav = useNavigate();
@@ -23,6 +21,7 @@ export default function LoginPage() {
 
   if (user) return <Navigate to={from} replace />;
 
+  // Ошибка логина показывается сразу, как только в поле что-то введено (или после отправки)
   const idErr = touched || id ? validateLogin(id) : null;
   const pwErr = touched ? validatePassword(password) : null;
 
@@ -46,13 +45,12 @@ export default function LoginPage() {
   return (
     <div className="auth">
       <aside className="auth__brand">
-        {}
+        {/* Фото: public/login-campus.jpg (рекомендуется 1200×1600, до ~300 КБ) */}
         <CampusPhoto file="login-campus.jpg" />
         <div className="auth__shade" />
         <div className="logo logo--inv"><span className="logo__mark"><Icon name="swap" size={20} /></span><span className="logo__text"><b>СТУДОБМЕН</b><small>Маркетплейс общежитий ТПУ</small></span></div>
         <h1>Вещи, которые нужны соседям по общежитию</h1>
         <p>Продавайте то, чем больше не пользуетесь, и находите нужное рядом — на своём этаже или в соседнем корпусе.</p>
-      
       </aside>
 
       <main className="auth__main">
@@ -78,7 +76,7 @@ export default function LoginPage() {
             <span className="input">
               <Icon name="lock" size={18} />
               <input type={showPw ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)}
-                onBlur={() => setTouched(true)} autoComplete="current-password"
+                onBlur={() => setTouched(true)} autoComplete="current-password" placeholder="••••••••"
                 aria-invalid={!!pwErr} aria-describedby={pwErr ? 'pw-err' : undefined} />
               <button type="button" className="input__btn" onClick={() => setShowPw((v) => !v)}
                 aria-label={showPw ? 'Скрыть пароль' : 'Показать пароль'} aria-pressed={showPw}>

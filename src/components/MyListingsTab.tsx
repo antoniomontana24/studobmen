@@ -27,9 +27,9 @@ function Row({ l }: { l: Listing }) {
         <div className="card__row"><Link to={`/listing/${l.id}`} className="plain"><h3 className="card__title">{l.title}</h3></Link>
           <strong className="price">{l.price === 0 ? '0 ₽' : money(l.price)}</strong></div>
         <p className="muted">{l.description || '—'}</p>
-        <small className="muted">{l.dorm.split(' (')[0]} · обновлено {timeAgo(l.createdAt)}</small>
+        <small className="muted">{l.address} · обновлено {timeAgo(l.createdAt)}</small>
         <div className="ml-card__actions">
-          {editable && <button className="btn btn--ghost" onClick={() => nav(`/profile/new?edit=${l.id}`)}>Редактировать</button>}
+          {editable && <button className="btn btn--ghost" onClick={() => nav(`/my-listings/new?edit=${l.id}`)}>Редактировать</button>}
           {l.status === 'draft' && <button className="btn btn--green" onClick={() => ctx.updateStatus(l.id, 'moderation')}>Отправить на модерацию</button>}
           {l.status === 'moderation' && <>
             <button className="btn btn--green" onClick={() => ctx.updateStatus(l.id, 'available')}>Принять (демо)</button>
@@ -46,6 +46,6 @@ function Row({ l }: { l: Listing }) {
 
 export function MyListingsTab() {
   const { mine } = useListingsData();
-  if (!mine.length) return <p className="state">У вас пока нет объявлений. <b>+ Подать объявление</b> в шапке.</p>;
+  if (!mine.length) return <p className="state">У вас пока нет объявлений. Нажмите «Подать объявление», чтобы создать первое.</p>;
   return <div className="ml-list">{mine.map((l) => <Row key={l.id} l={l} />)}</div>;
 }

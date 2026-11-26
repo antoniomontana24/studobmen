@@ -1,13 +1,13 @@
 import { useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CATEGORIES, DORMS } from '../data/mock';
+import { CATEGORIES } from '../data/mock';
+import { CONDITIONS } from '../utils/condition';
 import { fileToDataUrl } from '../utils/image';
 import { Icon } from './Icon';
 import { useListingsData } from '../context/ListingsContext';
 import type { Condition, Listing, NewListingInput, OfferType, Status } from '../types';
 
 const OFFERS: [OfferType, string][] = [['sale', 'Продажа'], ['rent', 'Аренда'], ['free', 'Даром']];
-const CONDS: [Condition, string][] = [['new', 'Новое'], ['excellent', 'Отличное'], ['good', 'Хорошее'], ['parts', 'Удовлетворит.']];
 
 const MAX_PHOTOS = 8;
 const MAX_MB = 5;
@@ -24,8 +24,9 @@ export function CreateListingForm({ initial }: Props) {
   const [category, setCategory] = useState(initial?.category ?? CATEGORIES[0]);
   const [offerType, setOfferType] = useState<OfferType>(initial?.offerType ?? 'sale');
   const [price, setPrice] = useState(initial?.price ?? 0);
-  const [condition, setCondition] = useState<Condition>(initial?.condition ?? 'good');
-  const [dorm, setDorm] = useState(initial?.dorm ?? DORMS[0]);
+  const [condition, setCondition] = useState<Condition>(initial?.condition ?? 'used');
+  const [address, setAddress] = useState(initial?.address ?? '');
+  const [addressTouched, setAddressTouched] = useState(false);
   const [images, setImages] = useState<string[]>(initial?.images ?? (initial?.image ? [initial.image] : []));
   const [photoMsg, setPhotoMsg] = useState<string | null>(null);
   const [busyPhotos, setBusyPhotos] = useState(false);
@@ -61,18 +62,21 @@ export function CreateListingForm({ initial }: Props) {
     setPhotoMsg(null);
   };
 
+  const addressErr = address.trim() ? null : 'Укажите адрес передачи';
+
   const submit = (status: Status) => {
+    if (addressErr) { setAddressTouched(true); return; } // адрес обязателен и для черновика
     const input: NewListingInput = {
       title: title.trim() || 'Без названия',
       description: description.trim(),
       price: offerType === 'free' ? 0 : price,
-      offerType, condition, category, dorm, status,
+      offerType, condition, category, address: address.trim(), status,
       image: images[0], images,
     };
     if (editing && initial) ctx.update(initial.id, input);
     else ctx.add(input);
     setChecked(true);
-    setTimeout(() => nav('/profile'), 1200); // даём увидеть баннер проверки
+    setTimeout(() => nav('/my-listings'), 1200); // даём увидеть баннер проверки
   };
 
   return (
@@ -93,8 +97,11 @@ export function CreateListingForm({ initial }: Props) {
         <label className="field">Категория*
           <select value={category} onChange={(e) => setCategory(e.target.value)}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
         </label>
-        <label className="field">Локация передачи*
-          <select value={dorm} onChange={(e) => setDorm(e.target.value)}>{DORMS.map((d) => <option key={d}>{d}</option>)}</select>
+        <label className="field">Адрес передачи*
+          <input value={address} maxLength={120} required onChange={(e) => setAddress(e.target.value)} onBlur={() => setAddressTouched(true)}
+            placeholder="Например: ул. Вершинина, 33" aria-invalid={addressTouched && !!addressErr}
+            aria-describedby={addressTouched && addressErr ? 'address-err' : undefined} />
+          {addressTouched && addressErr && <small id="address-err" className="field__err" role="alert">{addressErr}</small>}
         </label>
       </div>
 
@@ -112,7 +119,7 @@ export function CreateListingForm({ initial }: Props) {
           {offerType === 'free' && <small className="muted">Для «Даром» цена 0 ₽</small>}
         </label>
         <fieldset className="field"><legend>Состояние вещи</legend>
-          <div className="chips">{CONDS.map(([v, l]) => (
+          <div className="chips">{CONDITIONS.map(([v, l]) => (
             <label key={v} className={condition === v ? 'chip-btn is-active' : 'chip-btn'}>
               <input type="radio" name="cond" checked={condition === v} onChange={() => setCondition(v)} /> {l}
             </label>))}
