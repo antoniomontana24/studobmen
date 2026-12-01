@@ -29,7 +29,7 @@ export interface Filters {
   search: string;
   categories: string[];
   priceMin: number;
-  priceMax: number;
+  priceMax: number | null; // null — без верхней границы
   offerTypes: OfferType[];
   conditions: Condition[];
   onlyAvailable: boolean;
@@ -38,7 +38,7 @@ export interface Filters {
 }
 
 export const DEFAULT_FILTERS: Filters = {
-  search: '', categories: [], priceMin: 0, priceMax: 15000,
+  search: '', categories: [], priceMin: 0, priceMax: null,
   offerTypes: [], conditions: [], onlyAvailable: false, sort: 'new', page: 1,
 };
 
@@ -91,7 +91,7 @@ export interface Booking {
 }
 export interface CompletedDeal {
   id: string; when: string; title: string; counterparty: string;
-  price: number; kind: 'buy' | 'sell' | 'gift'; review?: number;
+  price: number; kind: 'buy' | 'sell' | 'gift'; review?: number; listingId?: number;
 }
 export interface CancelledBooking { id: string; when: string; title: string; reason: string }
 

@@ -36,4 +36,5 @@ export function validateLogin(v: string): string | null {
   if (v.length < 3) return 'Минимум 3 символа';
   return null;
 }
-export const validatePassword = (v: string) => (v.length >= 4 ? null : 'Минимум 4 символа');
+// Политику паролей ТПУ знает только сервер, поэтому в браузере проверяем лишь, что поле не пустое
+export const validatePassword = (v: string) => (v ? null : 'Введите пароль');

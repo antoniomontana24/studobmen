@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useChat } from '../context/ChatContext';
 import { useFavorites } from '../context/FavoriteContext';
@@ -38,18 +39,18 @@ export function Layout() {
           <Link className="btn btn--green header__add header__add--header" to="/my-listings/new"><Icon name="plus" size={18} /><span>Подать объявление</span></Link>
 
           <nav className="header__nav" aria-label="Основное меню">
-            <Link className="btn btn--green header__add header__add--mobile" to="/my-listings/new" aria-label="Подать объявление" title="Подать объявление"><Icon name="plus" size={18} /></Link>
             <NavLink className="iconbtn" to="/my-listings" aria-label="Мои объявления" title="Мои объявления"><Icon name="list" /></NavLink>
             <NavLink className="iconbtn" to="/favorites" aria-label="Избранное" title="Избранное"><Icon name="heart" /><Count n={favorites.items.length} /></NavLink>
-            <NotificationBell />
             <NavLink className="iconbtn" to="/chats" aria-label="Сообщения" title="Сообщения"><Icon name="message" /><Count n={chat.unread} /></NavLink>
+            <Link className="btn btn--green header__add header__add--mobile" to="/my-listings/new" aria-label="Подать объявление" title="Подать объявление"><Icon name="plus" size={18} /></Link>
           </nav>
 
+          <NotificationBell />
           <UserMenu />
         </div>
       </header>
 
-      <main className="wrap"><Outlet /></main>
+      <main className="wrap"><Suspense fallback={<p className="state">Загрузка…</p>}><Outlet /></Suspense></main>
       <ChatWidget />
       <footer className="footer">
         <div className="wrap">© 2026 ТПУ Маркет. Создано студентами Томского политехнического университета.</div>

@@ -19,7 +19,7 @@ export function Gallery({ images, address }: { images: string[]; address: string
       {images.length > 1 && (
         <div className="gallery__thumbs">
           {images.map((src, n) => (
-            <button key={src} className={n === i ? 'is-active' : ''} onClick={() => setI(n)} aria-label={`Фото ${n + 1}`}>
+            <button key={n} className={n === i ? 'is-active' : ''} onClick={() => setI(n)} aria-label={`Фото ${n + 1}`}>
               <img src={src} alt="" />
             </button>
           ))}

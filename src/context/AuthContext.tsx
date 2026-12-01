@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { loginWithTpu } from '../api/auth';
 import type { User } from '../types';
@@ -15,15 +15,13 @@ const Ctx = createContext<AuthCtx | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(loadSession);
 
-  const value: AuthCtx = {
-    user,
-    login: async (login, password, remember) => {
-      const u = await loginWithTpu(login, password);
-      saveSession(u, remember);
-      setUser(u);
-    },
-    logout: () => { clearSession(); setUser(null); },
-  };
+  const login = useCallback(async (login: string, password: string, remember: boolean) => {
+    const u = await loginWithTpu(login, password);
+    saveSession(u, remember);
+    setUser(u);
+  }, []);
+  const logout = useCallback(() => { clearSession(); setUser(null); }, []);
+  const value = useMemo<AuthCtx>(() => ({ user, login, logout }), [user, login, logout]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useChat } from '../context/ChatContext';
 import { useNotifications } from '../context/NotificationsContext';
+import { useDismiss } from '../hooks/useDismiss';
 import { timeAgo } from '../utils/date';
 import { Icon, NOTIFICATION_ICON } from './Icon';
 
@@ -10,6 +11,9 @@ export function NotificationBell() {
   const chat = useChat();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(ref, open, close); // клик вне панели и Esc, как у остальных всплывающих окон
 
   const onItem = (id: string, threadId?: string, link?: string) => {
     markRead(id);
@@ -18,13 +22,12 @@ export function NotificationBell() {
   };
 
   return (
-    <div className="bell-wrap">
-      <button className="iconbtn bell" aria-label="Уведомления" title="Уведомления" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <div className="bell-wrap" ref={ref}>
+      <button className="iconbtn bell" aria-label="Уведомления" title="Уведомления" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Icon name="bell" />{unread > 0 && <span className="count">{unread}</span>}
       </button>
       {open && (
         <>
-          <div className="bell__scrim" onClick={() => setOpen(false)} />
           <div className="bell__panel">
             <div className="bell__head"><b>Уведомления</b>
               {unread > 0 && <button className="link" onClick={markAllRead}>Прочитать все</button>}</div>

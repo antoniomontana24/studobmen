@@ -31,9 +31,9 @@ export function FilterSidebar({ filters: f, onChange, onReset }: Props) {
       <fieldset>
         <legend>Цена, ₽</legend>
         <div className="range">
-          <input type="number" min={0} value={f.priceMin} onChange={(e) => onChange({ priceMin: Number(e.target.value) || 0 })} aria-label="Цена от" />
+          <input type="number" min={0} value={f.priceMin} onChange={(e) => onChange({ priceMin: Math.max(0, Number(e.target.value) || 0) })} aria-label="Цена от" />
           <span>—</span>
-          <input type="number" min={0} value={f.priceMax} onChange={(e) => onChange({ priceMax: Number(e.target.value) || 0 })} aria-label="Цена до" />
+          <input type="number" min={0} value={f.priceMax ?? ''} onChange={(e) => onChange({ priceMax: e.target.value === '' ? null : Math.max(0, Number(e.target.value) || 0) })} placeholder="без лимита" aria-label="Цена до" />
         </div>
         <div className="quick">
           <button onClick={() => onChange({ priceMin: 0, priceMax: 500 })}>до 500 ₽</button>

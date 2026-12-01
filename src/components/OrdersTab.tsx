@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useBookings } from '../context/BookingsContext';
 import { useChat } from '../context/ChatContext';
 import { money } from '../utils/format';
+import { plural } from '../utils/plural';
 import { Icon, Placeholder } from './Icon';
 
 const STEPS = ['Бронь создана', 'Подтверждено продавцом', 'Встреча', 'Тест и расчёт', 'Завершение'];
@@ -11,7 +13,7 @@ type Tab = typeof TABS[number][0];
 
 function Countdown({ target }: { target: number }) {
   const [now, setNow] = useState(Date.now());
-  useMemo(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const left = Math.max(0, target - now);
   const p = (n: number) => String(n).padStart(2, '0');
   return <span>{p(Math.floor(left / 3600_000))} ч {p(Math.floor((left % 3600_000) / 60_000))} мин {p(Math.floor((left % 60_000) / 1000))} сек</span>;
@@ -42,7 +44,7 @@ export function OrdersTab() {
 
   return (
     <div className="orders">
-      <div className="orders__head"><strong>{counts.active} {counts.active === 1 ? 'активная бронь' : 'активных брони'}</strong>
+      <div className="orders__head"><strong>{counts.active} {plural(counts.active, ['активная бронь', 'активные брони', 'активных броней'])}</strong>
         <span className="muted">·</span><strong>{counts.buy + counts.sell} завершено</strong></div>
 
       {showB && bookings.map((b) => (
@@ -86,7 +88,7 @@ export function OrdersTab() {
             <div className="card__row"><div><strong>{p.title}</strong><br /><small>{p.when} · #{p.id} · {p.counterparty}</small></div>
               <strong className="price">{p.price === 0 ? '0 ₽' : money(p.price)}</strong></div>
             {p.review ? <span className="tag tag--free"><span className="iconline">Отзыв опубликован <Icon name="star" size={13} filled />{p.review.toFixed(1)}</span></span>
-                      : <button className="btn btn--ghost">Оставить отзыв</button>}
+                      : p.listingId !== undefined ? <Link className="btn btn--ghost" to={`/listing/${p.listingId}`}>Оставить отзыв</Link> : null}
           </article>))}</>)}
 
       {showX && (<><h2>Отменённые брони</h2>

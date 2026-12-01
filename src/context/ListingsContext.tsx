@@ -1,9 +1,9 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MOCK } from '../data/mock';
 import { useAuth } from './AuthContext';
 import type { Listing, NewListingInput, Status } from '../types';
-import { useNotifications } from './NotificationsContext'; 
-import { migrateListing } from '../utils/migrate';
+import { useNotifications } from './NotificationsContext';
+import { isListing, migrateListing } from '../utils/migrate';
 
 interface Delta { created: Listing[]; removedIds: number[] }
 interface ListingsCtx {
@@ -18,17 +18,22 @@ interface ListingsCtx {
 
 const Ctx = createContext<ListingsCtx | null>(null);
 const KEY = 'studobmen.listingsDelta';
+/** Имитация модерации студсоветом: через это время объявление из «На модерации» становится «Активно». С backend — убрать. */
+const MODERATION_MS = 5000;
 
 function load(): Delta {
   try {
-    const d: Delta = JSON.parse(localStorage.getItem(KEY) ?? '{"created":[],"removedIds":[]}');
-    // blob:-ссылки из старых версий после перезагрузки мертвы — убираем, чтобы показывалась заглушка, а не пустой квадрат
-    d.created = d.created.map((raw) => {
-      const l = migrateListing(raw); // dorm → address, состояние → Новое / Б/у
-      const images = (l.images ?? (l.image ? [l.image] : [])).filter((u) => !u.startsWith('blob:'));
-      return { ...l, images, image: images[0] };
-    });
-    return d;
+    const d = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    const created = (Array.isArray(d?.created) ? d.created : [])
+      .map(migrateListing) // dorm → address, состояние → Новое / Б/у
+      .filter(isListing)   // битые записи отбрасываем
+      .map((l: Listing) => {
+        // blob:-ссылки из старых версий после перезагрузки мертвы — убираем, чтобы показывалась заглушка, а не пустой квадрат
+        const images = (l.images ?? (l.image ? [l.image] : [])).filter((u) => !u.startsWith('blob:'));
+        return { ...l, images, image: images[0] };
+      });
+    const removedIds = (Array.isArray(d?.removedIds) ? d.removedIds : []).filter((n: unknown) => typeof n === 'number');
+    return { created, removedIds };
   } catch { return { created: [], removedIds: [] }; }
 }
 
@@ -41,13 +46,14 @@ function persist(d: Delta) {
 }
 
 export function ListingsProvider({ children }: { children: ReactNode }) {
-  const notif = useNotifications(); 
+  const { push } = useNotifications();
   const { user } = useAuth();
   const [delta, setDelta] = useState<Delta>(load);
+  const deltaRef = useRef(delta);
+  deltaRef.current = delta;
+  const timers = useRef(new Set<number>());
 
-  useEffect(() => {
-    persist(delta);
-  }, [delta]);
+  useEffect(() => { persist(delta); }, [delta]);
 
   const all = useMemo<Listing[]>(() => {
     const removed = new Set(delta.removedIds);
@@ -57,49 +63,76 @@ export function ListingsProvider({ children }: { children: ReactNode }) {
   }, [delta]);
 
   const mine = useMemo(() => (user ? all.filter((l) => l.seller.name === user.name) : []), [all, user]);
-  const update = (id: number, patch: Partial<Listing>) =>
-      setDelta((d) => {
-        if (d.created.some((c) => c.id === id))
-          return { ...d, created: d.created.map((c) => (c.id === id ? { ...c, ...patch } : c)) };
-        const original = MOCK.find((l) => l.id === id);
-        if (!original) return d;
-        return { ...d, created: [{ ...original, ...patch, id }, ...d.created] };
-      });
 
+  /** Через MODERATION_MS переводит объявление «На модерации» → «Активно» (если оно всё ещё на модерации). */
+  const approve = useCallback((id: number) => {
+    const t = window.setTimeout(() => {
+      timers.current.delete(t);
+      const l = deltaRef.current.created.find((c) => c.id === id);
+      if (!l || l.status !== 'moderation') return;
+      setDelta((d) => ({ ...d, created: d.created.map((c) => (c.id === id && c.status === 'moderation' ? { ...c, status: 'available' } : c)) }));
+      push({ type: 'moderation', title: 'Объявление активно', body: `«${l.title}» прошло модерацию и видно в каталоге`, link: '/my-listings', listingId: id });
+    }, MODERATION_MS);
+    timers.current.add(t);
+  }, [push]);
 
-  const add = (input: NewListingInput): number => {
-  if (!user) return -1; // доступно только после входа
-  const id = Date.now();
-  const listing: Listing = { ...input, id, createdAt: Date.now(),
-    seller: { name: user.name, rating: 4.85, reviews: 14 } };
-  setDelta((d) => ({ ...d, created: [listing, ...d.created] }));
-  notif.push({ type: 'moderation',
-    title: input.status === 'draft' ? 'Черновик сохранён' : 'Отправлено на модерацию',
-    body: input.status === 'draft' ? 'Продолжите оформление в личном кабинете' : 'AI-проверка пройдена, студсовет на связи ~5 минут',
-    link: '/my-listings', listingId: id });
-  return id;
-};
+  // Объявления, оставшиеся «на модерации» с прошлой сессии, тоже дорабатываем до конца
+  useEffect(() => {
+    const pending = timers.current;
+    deltaRef.current.created.filter((l) => l.status === 'moderation').forEach((l) => approve(l.id));
+    return () => { pending.forEach((t) => window.clearTimeout(t)); pending.clear(); };
+  }, [approve]);
 
-const updateStatus = (id: number, status: Status) => {
-  update(id, { status });
-  const map: Partial<Record<Status, [string, string]>> = {
-    available:  ['Объявление активно', 'Прошло модерацию и видно покупателям в каталоге'],
-    reserved:   ['Объявление забронировано', 'Покупатели не смогут начать новый чат по этому объявлению'],
-    draft:      ['Снято с публикации', 'Возвращено в черновики'],
-    moderation: ['Отправлено на модерацию', 'Проверка студсоветом, ~5 минут'],
-  };
-  const m = map[status];
-  if (m) notif.push({ type: 'moderation', title: m[0], body: m[1], link: '/my-listings', listingId: id });
-};
+  const update = useCallback((id: number, patch: Partial<Listing>) => {
+    setDelta((d) => {
+      if (d.created.some((c) => c.id === id))
+        return { ...d, created: d.created.map((c) => (c.id === id ? { ...c, ...patch } : c)) };
+      const original = MOCK.find((l) => l.id === id);
+      if (!original) return d;
+      return { ...d, created: [{ ...original, ...patch, id }, ...d.created] };
+    });
+    if (patch.status === 'moderation') approve(id);
+  }, [approve]);
 
-const remove = (id: number) => {
-  setDelta((d) => d.created.some((c) => c.id === id)
-    ? { ...d, created: d.created.filter((c) => c.id !== id) }
-    : { ...d, removedIds: [...d.removedIds, id] });
-  notif.push({ type: 'system', title: 'Объявление удалено', body: 'Карточка больше не видна покупателям', link: '/my-listings' });
-};
+  const add = useCallback((input: NewListingInput): number => {
+    if (!user) return -1; // доступно только после входа
+    const id = Date.now();
+    const listing: Listing = { ...input, id, createdAt: Date.now(), seller: { name: user.name, rating: 4.85, reviews: 14 } };
+    setDelta((d) => ({ ...d, created: [listing, ...d.created] }));
+    const draft = input.status === 'draft';
+    push({ type: 'moderation',
+      title: draft ? 'Черновик сохранён' : 'Отправлено на модерацию',
+      body: draft ? 'Закончить оформление можно в разделе «Мои объявления»' : 'Студсовет проверит объявление, обычно это занимает ~5 минут',
+      link: '/my-listings', listingId: id });
+    if (input.status === 'moderation') approve(id);
+    return id;
+  }, [user, push, approve]);
 
-  const value: ListingsCtx = { all, mine, add, update, updateStatus, remove, get: (id) => all.find((l) => l.id === id) };
+  const updateStatus = useCallback((id: number, status: Status) => {
+    update(id, { status });
+    const map: Partial<Record<Status, [string, string]>> = {
+      available:  ['Объявление активно', 'Прошло модерацию и видно покупателям в каталоге'],
+      reserved:   ['Объявление забронировано', 'Покупатели не смогут начать новый чат по этому объявлению'],
+      draft:      ['Снято с публикации', 'Возвращено в черновики'],
+      moderation: ['Отправлено на модерацию', 'Проверка студсоветом, ~5 минут'],
+    };
+    const m = map[status];
+    if (m) push({ type: 'moderation', title: m[0], body: m[1], link: '/my-listings', listingId: id });
+  }, [update, push]);
+
+  const remove = useCallback((id: number) => {
+    // Всегда убираем из created И помечаем удалённым: иначе отредактированная копия исчезала бы, а исходная из MOCK «воскресала»
+    setDelta((d) => ({
+      created: d.created.filter((c) => c.id !== id),
+      removedIds: d.removedIds.includes(id) ? d.removedIds : [...d.removedIds, id],
+    }));
+    push({ type: 'system', title: 'Объявление удалено', body: 'Карточка больше не видна покупателям', link: '/my-listings' });
+  }, [push]);
+
+  const get = useCallback((id: number) => all.find((l) => l.id === id), [all]);
+
+  const value = useMemo<ListingsCtx>(() => ({ all, mine, add, update, updateStatus, remove, get }),
+    [all, mine, add, update, updateStatus, remove, get]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

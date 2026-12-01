@@ -99,6 +99,7 @@ b, strong { font-weight: 700; }
 fieldset { border: 0; padding: 0; margin: 18px 0 0; display: grid; gap: 8px; min-width: 0; }
 legend { font-weight: 700; font-size: 12px; margin-bottom: 8px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 0; }
 fieldset label { display: flex; gap: 8px; align-items: center; }
+.filters fieldset label input[type='checkbox'] { margin-left: 4px; }
 input[type='checkbox'], input[type='radio'] { accent-color: var(--green-dark); width: 16px; height: 16px; margin: 0; }
 .quick, .chips, .pager-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .pager-tabs button, .quick button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 12px; font-size: 13px; max-width: 100%; text-align: left; transition: border-color .15s; }
@@ -381,7 +382,7 @@ textarea { resize: vertical; max-width: 100%; }
   .header__nav .iconbtn { width: 56px; flex: none; }
   .footer { padding-bottom: calc(28px + 64px + env(safe-area-inset-bottom)); } /* место под нижнюю панель */
   .chatw { bottom: calc(60px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 72px - env(safe-area-inset-bottom)); }
-  .bell__panel { position: fixed; left: 8px; right: 8px; bottom: 68px; top: auto; width: auto; max-width: none; max-height: 60vh; }
+  .bell__panel { position: fixed; left: 8px; right: 8px; top: 60px; bottom: auto; width: auto; max-width: none; max-height: 60vh; }
   .filters__toggle { display: inline-flex; }
   .filters:not(.is-open) .filters__body { display: none; }
   .filters:not(.is-open) .filters__reset { display: none; }

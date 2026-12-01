@@ -1,18 +1,20 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from 'react';
 import { MOCK } from '../data/mock';
-import { uid } from '../utils/id';
+import { usePersistentState } from '../hooks/usePersistentState';
+import { userKey } from '../utils/storage';
 import { migrateBooking } from '../utils/migrate';
+import { useAuth } from './AuthContext';
 import { useListingsData } from './ListingsContext';
 import { useNotifications } from './NotificationsContext';
-import type { Booking, CancelledBooking, CompletedDeal, Listing } from '../types';
+import type { Booking, CancelledBooking, CompletedDeal } from '../types';
 
-const nowPlus = (h: number, m = 0) => Date.now() + (h * 3600 + m * 60) * 1000;
+const HOUR = 3600_000;
 const hhmm = () => new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
 const START_BOOKING: Booking = (() => {
   const l = MOCK[0];
   return { id: 'TPU-8492', listingId: l.id, sku: `ТПУ-13-${8940 + l.id}`, title: l.title, price: l.price,
-    address: l.address, seller: l.seller.name, interval: 'Сегодня, 18:30–19:30', expiresAt: nowPlus(3, 42), createdAt: Date.now() };
+    address: l.address, seller: l.seller.name, interval: 'Сегодня, 18:30–19:30', expiresAt: Date.now() + 3.7 * HOUR, createdAt: Date.now() };
 })();
 const START_COMPLETED: CompletedDeal[] = [
   { id: 'TPU-7910', when: 'Вчера 16:40', title: 'Задачник по ТОЭ (Демирчян) + методичка', counterparty: 'Продавец: Екатерина В. (Общ. №19)', price: 350, kind: 'buy', review: 5 },
@@ -23,69 +25,77 @@ const START_COMPLETED: CompletedDeal[] = [
 
 interface BookingsCtx {
   bookings: Booking[]; completed: CompletedDeal[]; cancelled: CancelledBooking[];
-  createFromListing: (l: Listing, interval: string) => void;
   confirm: (id: string) => void;
   cancel: (id: string) => void;
   reschedule: (id: string, patch: { interval?: string; extendHours?: number }) => void;
 }
 
 const Ctx = createContext<BookingsCtx | null>(null);
-const KEY = 'studobmen.bookings';
 
 interface Persist { bookings: Booking[]; completed: CompletedDeal[]; cancelled: CancelledBooking[] }
-function load(): Persist {
-  try { const r = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (r?.bookings) return { ...r, bookings: r.bookings.map(migrateBooking) }; } catch { /* noop */ }
-  return { bookings: [START_BOOKING], completed: START_COMPLETED, cancelled: [] };
+function parse(raw: unknown): Persist | null {
+  const r = raw as Partial<Persist> | null;
+  if (!r || !Array.isArray(r.bookings)) return null;
+  return {
+    bookings: r.bookings.map(migrateBooking),
+    completed: Array.isArray(r.completed) ? r.completed : [],
+    cancelled: Array.isArray(r.cancelled) ? r.cancelled : [],
+  };
 }
 
 export function BookingsProvider({ children }: { children: ReactNode }) {
-  const listings = useListingsData();
-  const notif = useNotifications();
-  const [state, setState] = useState<Persist>(load);
+  const { user } = useAuth();
+  const { updateStatus } = useListingsData();
+  const { push } = useNotifications();
+  const [state, setState] = usePersistentState<Persist>(
+    userKey(user?.id, 'bookings'),
+    () => ({ bookings: [START_BOOKING], completed: START_COMPLETED, cancelled: [] }),
+    parse,
+  );
 
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* noop */ } }, [state]);
-
-  const createFromListing = useCallback((l: Listing, interval: string) => {
-    const b: Booking = { id: uid('TPU').toUpperCase().replace('_', '-'), listingId: l.id, sku: `ТПУ-13-${8940 + l.id}`,
-      title: l.title, price: l.price, address: l.address, seller: l.seller.name, interval, expiresAt: nowPlus(24), createdAt: Date.now() };
-    setState((s) => ({ ...s, bookings: [b, ...s.bookings] }));
-    notif.push({ type: 'booking', title: 'Бронь создана', body: `«${l.title}» удерживаем 24 ч без предоплаты. ${l.address}`, listingId: l.id, link: '/my-listings?tab=orders' });
-  }, [notif]);
+  // Колбэки читают актуальное состояние из ref и применяют побочные эффекты один раз, вне setState-апдейтера.
+  // commit обновляет ref сразу, поэтому двойной клик не обработает одну и ту же бронь дважды.
+  const ref = useRef(state);
+  ref.current = state;
+  const commit = useCallback((next: Persist) => { ref.current = next; setState(next); }, [setState]);
 
   const confirm = useCallback((id: string) => {
-    setState((s) => {
-      const b = s.bookings.find((x) => x.id === id);
-      if (!b) return s;
-      const done: CompletedDeal = { id: b.id, when: `Сегодня ${hhmm()}`, title: b.title,
-        counterparty: `Продавец: ${b.seller} (${b.address})`, price: b.price, kind: 'buy' };
-      return { ...s, bookings: s.bookings.filter((x) => x.id !== id), completed: [done, ...s.completed] };
-    });
-    const b = state.bookings.find((x) => x.id === id);
-    if (b) {
-      listings.updateStatus(b.listingId, 'sold');
-      notif.push({ type: 'purchase', title: 'Сделка завершена', body: `«${b.title}» получено. Оставьте отзыв соседу — 5 секунд`, listingId: b.listingId, link: '/my-listings?tab=orders' });
-    }
-  }, [state.bookings, listings, notif]);
+    const s = ref.current;
+    const b = s.bookings.find((x) => x.id === id);
+    if (!b) return;
+    const done: CompletedDeal = { id: b.id, when: `Сегодня ${hhmm()}`, title: b.title,
+      counterparty: `Продавец: ${b.seller} (${b.address})`, price: b.price, kind: 'buy', listingId: b.listingId };
+    commit({ ...s, bookings: s.bookings.filter((x) => x.id !== id), completed: [done, ...s.completed] });
+    updateStatus(b.listingId, 'sold');
+    push({ type: 'purchase', title: 'Сделка завершена', body: `«${b.title}» получено. Оставьте отзыв соседу — 5 секунд`, listingId: b.listingId, link: '/my-listings?tab=orders' });
+  }, [commit, updateStatus, push]);
 
   const cancel = useCallback((id: string) => {
-    const b = state.bookings.find((x) => x.id === id);
-    setState((s) => ({ ...s,
+    const s = ref.current;
+    const b = s.bookings.find((x) => x.id === id);
+    if (!b) return;
+    commit({ ...s,
       bookings: s.bookings.filter((x) => x.id !== id),
-      cancelled: b ? [{ id: b.id, when: `Сегодня ${hhmm()}`, title: b.title, reason: 'Отменено вами' }, ...s.cancelled] : s.cancelled }));
-    if (b) notif.push({ type: 'booking', title: 'Бронь отменена', body: `«${b.title}» снова доступно другим студентам`, listingId: b.listingId, link: '/' });
-  }, [state.bookings, notif]);
+      cancelled: [{ id: b.id, when: `Сегодня ${hhmm()}`, title: b.title, reason: 'Отменено вами' }, ...s.cancelled] });
+    push({ type: 'booking', title: 'Бронь отменена', body: `«${b.title}» снова доступно другим студентам`, listingId: b.listingId, link: '/' });
+  }, [commit, push]);
 
   const reschedule = useCallback((id: string, patch: { interval?: string; extendHours?: number }) => {
-    setState((s) => ({ ...s, bookings: s.bookings.map((b) => b.id === id
-      ? { ...b, interval: patch.interval?.trim() || b.interval, expiresAt: patch.extendHours ? nowPlus(patch.extendHours) : b.expiresAt }
-      : b) }));
-    const b = state.bookings.find((x) => x.id === id);
-    if (b) notif.push({ type: 'booking', title: patch.extendHours ? 'Бронь продлена' : 'Время встречи изменено',
-      body: patch.extendHours ? `Держим «${b.title}» ещё ${patch.extendHours} ч` : `Новый слот по «${b.title}»: ${patch.interval}`, listingId: b.listingId, link: '/my-listings?tab=orders' });
-  }, [state.bookings, notif]);
+    const s = ref.current;
+    const b = s.bookings.find((x) => x.id === id);
+    if (!b) return;
+    const interval = patch.interval?.trim() || b.interval;
+    const extend = patch.extendHours ?? 0;
+    // «Продлить» — прибавить к текущему сроку, а не выставить «сейчас + N» (иначе бронь можно случайно сократить)
+    const expiresAt = extend ? Math.max(b.expiresAt, Date.now()) + extend * HOUR : b.expiresAt;
+    commit({ ...s, bookings: s.bookings.map((x) => (x.id === id ? { ...x, interval, expiresAt } : x)) });
+    if (extend) push({ type: 'booking', title: 'Бронь продлена', body: `Держим «${b.title}» ещё ${extend} ч`, listingId: b.listingId, link: '/my-listings?tab=orders' });
+    else if (interval !== b.interval) push({ type: 'booking', title: 'Время встречи изменено', body: `Новый слот по «${b.title}»: ${interval}`, listingId: b.listingId, link: '/my-listings?tab=orders' });
+  }, [commit, push]);
 
-  const value = useMemo(() => ({ bookings: state.bookings, completed: state.completed, cancelled: state.cancelled, createFromListing, confirm, cancel, reschedule }),
-    [state, createFromListing, confirm, cancel, reschedule]);
+  const value = useMemo<BookingsCtx>(() => ({
+    bookings: state.bookings, completed: state.completed, cancelled: state.cancelled, confirm, cancel, reschedule,
+  }), [state, confirm, cancel, reschedule]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

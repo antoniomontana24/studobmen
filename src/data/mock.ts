@@ -38,7 +38,7 @@ const agoM = (m: number) => Date.now() - m * 60_000;
 export const INIT_NOTIFICATIONS: AppNotification[] = [
   { id: 'n1', type: 'message', title: 'Даниил К. ответил вам', body: 'Да, микроволновка свободна, спущусь к вахте после 18:30 🙂', createdAt: agoM(8), read: false, threadId: 't1', listingId: 1, link: '/chats' },
   { id: 'n2', type: 'booking', title: 'Продавец подтвердил бронь', body: 'Настольный вентилятор Polaris — встреча завтра 12:00, Общ. №16', createdAt: agoM(120), read: false, link: '/my-listings?tab=orders' },
-  { id: 'n3', type: 'moderation', title: 'AI-проверка пройдена', body: 'Конспекты по начертательной геометрии отправлены студсовету на финальную проверку', createdAt: agoM(240), read: true, link: '/my-listings' },
+  { id: 'n3', type: 'moderation', title: 'Объявление на модерации', body: 'Конспекты по начертательной геометрии проверяет студсовет', createdAt: agoM(240), read: true, link: '/my-listings' },
   { id: 'n4', type: 'purchase', title: 'Сделка завершена', body: 'Задачник по ТОЭ получен. Оставьте отзыв соседу — это 5 секунд', createdAt: agoM(1500), read: true, link: '/my-listings?tab=orders' },
   { id: 'n5', type: 'system', title: 'Добро пожаловать в ТПУ Маркет', body: 'Верификация по аккаунту TPU.RU активна. Бронь без предоплаты доступна до 3 товаров', createdAt: agoM(4000), read: true },
 ];

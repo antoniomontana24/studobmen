@@ -1,6 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { INIT_THREADS } from '../data/mock';
+import { usePersistentState } from '../hooks/usePersistentState';
+import { userKey } from '../utils/storage';
 import { uid } from '../utils/id';
+import { useAuth } from './AuthContext';
 import { useListingsData } from './ListingsContext';
 import { useNotifications } from './NotificationsContext';
 import type { ChatMessage, ChatThread, Listing } from '../types';
@@ -28,87 +31,100 @@ interface ChatCtx {
 }
 
 const Ctx = createContext<ChatCtx | null>(null);
-const KEY = 'studobmen.chats';
-
-function load(): ChatThread[] {
-  try { const r = JSON.parse(localStorage.getItem(KEY) ?? 'null'); return Array.isArray(r) ? r : INIT_THREADS; }
-  catch { return INIT_THREADS; }
-}
 
 export function ChatProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const { all } = useListingsData();
-  const notif = useNotifications();
-  const [threads, setThreads] = useState<ChatThread[]>(load);
+  const { push, markByThread } = useNotifications();
+  const [threads, setThreads] = usePersistentState<ChatThread[]>(
+    userKey(user?.id, 'chats'),
+    () => INIT_THREADS,
+    (r) => (Array.isArray(r) ? (r as ChatThread[]) : null),
+  );
   const [activeId, setActiveId] = useState<string | null>(null);
   const [typingId, setTypingId] = useState<string | null>(null);
-  const activeRef = useRef<string | null>(null);
-  activeRef.current = activeId;
-  const deletedRef = useRef(new Set<string>()); // удалённые диалоги: отложенный «ответ продавца» для них не приходит
 
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(threads)); } catch { /* noop */ } }, [threads]);
+  // ref всегда хранит самый свежий список: отложенные «ответы продавца» и быстрые двойные клики не работают со старым значением
+  const ref = useRef(threads);
+  ref.current = threads;
+  const activeRef = useRef(activeId);
+  activeRef.current = activeId;
+  const commit = useCallback((fn: (p: ChatThread[]) => ChatThread[]) => {
+    const next = fn(ref.current);
+    ref.current = next;
+    setThreads(next);
+  }, [setThreads]);
+
+  const timers = useRef(new Set<number>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => { pending.forEach((t) => window.clearTimeout(t)); pending.clear(); };
+  }, []);
 
   const ensureThread = useCallback((l: Listing): string => {
-    const existing = threads.find((t) => t.listingId === l.id);
+    const existing = ref.current.find((t) => t.listingId === l.id);
     if (existing) return existing.id;
     const id = uid('t');
     const t: ChatThread = {
       id, listingId: l.id, listingTitle: l.title, listingPrice: l.price, listingImage: l.image,
       sellerName: l.seller.name, sellerAvatar: l.seller.name[0] ?? '?', messages: [], updatedAt: Date.now(), unread: 0,
     };
-    setThreads((p) => [t, ...p]);
+    commit((p) => [t, ...p]);
     return id;
-  }, [threads]);
+  }, [commit]);
 
-  const markOpen = useCallback((id: string) => {
-    setThreads((p) => p.map((t) => (t.id === id ? { ...t, unread: 0 } : t)));
-    notif.markByThread(id);
-  }, [notif]);
-
-  const open = useCallback((id: string) => { setActiveId(id); markOpen(id); }, [markOpen]);
-  const openForListing = useCallback((l: Listing) => {
-    if (l.status === 'reserved') return;
-    const id = ensureThread(l);
+  const open = useCallback((id: string) => {
     setActiveId(id);
-    markOpen(id);
-  }, [ensureThread, markOpen]);
+    commit((p) => p.map((t) => (t.id === id ? { ...t, unread: 0 } : t)));
+    markByThread(id);
+  }, [commit, markByThread]);
+
+  const openThread = useCallback((l: Listing) => open(ensureThread(l)), [open, ensureThread]);
+
+  // С карточки товара нельзя начать новый чат по забронированному объявлению…
+  const openForListing = useCallback((l: Listing) => { if (l.status !== 'reserved') openThread(l); }, [openThread]);
+  // …но из «Заказов» чат по своей брони (объявление как раз «забронировано») должен открываться
   const openByListingId = useCallback((lid: number) => {
+    const existing = ref.current.find((t) => t.listingId === lid);
+    if (existing) { open(existing.id); return; }
     const l = all.find((x) => x.id === lid);
-    if (l) openForListing(l);
-  }, [all, openForListing]);
+    if (l) openThread(l);
+  }, [all, open, openThread]);
   const close = useCallback(() => setActiveId(null), []);
 
   const send = useCallback((threadId: string, text: string) => {
     const clean = text.trim();
     if (!clean) return;
     const mine: ChatMessage = { id: uid('m'), author: 'me', text: clean, createdAt: Date.now() };
-    setThreads((p) => p.map((t) => (t.id === threadId ? { ...t, messages: [...t.messages, mine], updatedAt: mine.createdAt } : t)));
+    commit((p) => p.map((t) => (t.id === threadId ? { ...t, messages: [...t.messages, mine], updatedAt: mine.createdAt } : t)));
     setTypingId(threadId);
-    window.setTimeout(() => {
-      if (deletedRef.current.has(threadId)) return;
+    const timer = window.setTimeout(() => {
+      timers.current.delete(timer);
+      const t = ref.current.find((x) => x.id === threadId);
+      if (!t) return; // диалог удалён — «ответ продавца» не приходит
       const reply: ChatMessage = { id: uid('m'), author: 'seller', text: pick(), createdAt: Date.now() };
       const isActive = activeRef.current === threadId;
-      setThreads((p) => p.map((t) => (t.id === threadId
-        ? { ...t, messages: [...t.messages, reply], updatedAt: reply.createdAt, unread: isActive ? 0 : t.unread + 1 }
-        : t)));
-      setTypingId(null);
-      if (!isActive) {
-        const t = threads.find((x) => x.id === threadId);
-        notif.push({ type: 'message', title: `${t?.sellerName ?? 'Продавец'} ответил вам`, body: reply.text, threadId, listingId: t?.listingId, link: '/chats' });
-      }
+      commit((p) => p.map((x) => (x.id === threadId
+        ? { ...x, messages: [...x.messages, reply], updatedAt: reply.createdAt, unread: isActive ? 0 : x.unread + 1 }
+        : x)));
+      setTypingId((c) => (c === threadId ? null : c));
+      if (!isActive) push({ type: 'message', title: `${t.sellerName} ответил вам`, body: reply.text, threadId, listingId: t.listingId, link: '/chats' });
     }, 1100);
-  }, [notif, threads]);
+    timers.current.add(timer);
+  }, [commit, push]);
 
   // Удаление диалога: список, счётчики (unread считается из threads) и localStorage обновляются сами
   const remove = useCallback((id: string) => {
-    deletedRef.current.add(id);
-    setThreads((p) => p.filter((t) => t.id !== id));
+    commit((p) => p.filter((t) => t.id !== id));
     setActiveId((a) => (a === id ? null : a));
     setTypingId((t) => (t === id ? null : t));
-    notif.markByThread(id); // уведомления об этом диалоге больше не считаются непрочитанными
-  }, [notif]);
+    markByThread(id); // уведомления об этом диалоге больше не считаются непрочитанными
+  }, [commit, markByThread]);
 
-  const unread = threads.reduce((s, t) => s + t.unread, 0);
-  const value: ChatCtx = { threads, activeId, typingId, unread, openForListing, openByListingId, open, close, send, remove };
+  const value = useMemo<ChatCtx>(() => ({
+    threads, activeId, typingId, unread: threads.reduce((s, t) => s + t.unread, 0),
+    openForListing, openByListingId, open, close, send, remove,
+  }), [threads, activeId, typingId, openForListing, openByListingId, open, close, send, remove]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

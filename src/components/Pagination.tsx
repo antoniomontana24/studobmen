@@ -11,7 +11,7 @@ export function Pagination({ page, total, pageSize, onPage }: Props) {
       <nav aria-label="Страницы">
         <button disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Назад"><Icon name="chevronLeft" size={16} /></button>
         {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
-          <button key={p} className={p === page ? 'is-active' : ''} onClick={() => onPage(p)}>{p}</button>
+          <button key={p} className={p === page ? 'is-active' : ''} aria-current={p === page ? 'page' : undefined} aria-label={`Страница ${p}`} onClick={() => onPage(p)}>{p}</button>
         ))}
         <button disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Вперёд"><Icon name="chevronRight" size={16} /></button>
       </nav>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useListingsData } from '../context/ListingsContext'; 
+import { useListingsData } from '../context/ListingsContext';
 import { Link, useParams } from 'react-router-dom';
 import { fetchListingDetails, type ListingDetails } from '../api/listingDetails';
 import { BuyBox } from '../components/BuyBox';
@@ -14,14 +14,15 @@ export default function ListingPage() {
   const { all } = useListingsData();
   const [l, setL] = useState<ListingDetails | null | undefined>(undefined); 
 
-useEffect(() => {
-  let cancelled = false;
-  setL(undefined);
-  fetchListingDetails(Number(id), all) 
-    .then((d) => !cancelled && setL(d))
-    .catch(() => !cancelled && setL(null));
-  return () => { cancelled = true; };
-}, [id, all]);                                         
+  useEffect(() => {
+    let cancelled = false;
+    // «Загрузка…» только при переходе на другое объявление; обновление списка (статус, фото) не мигает
+    setL((prev) => (prev && prev.id === Number(id) ? prev : undefined));
+    fetchListingDetails(Number(id), all)
+      .then((d) => !cancelled && setL(d))
+      .catch(() => !cancelled && setL(null));
+    return () => { cancelled = true; };
+  }, [id, all]);
 
   if (l === undefined) return <p className="state">Загрузка…</p>;
   if (l === null) return <p className="state">Объявление не найдено. <Link to="/">В каталог</Link></p>;

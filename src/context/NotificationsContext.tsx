@@ -1,7 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { INIT_NOTIFICATIONS } from '../data/mock';
+import { usePersistentState } from '../hooks/usePersistentState';
+import { userKey } from '../utils/storage';
 import { uid } from '../utils/id';
 import type { AppNotification, NotificationType } from '../types';
+import { useAuth } from './AuthContext';
 
 interface NewNotif { type: NotificationType; title: string; body: string; link?: string; threadId?: string; listingId?: number }
 interface NotifCtx {
@@ -15,29 +18,26 @@ interface NotifCtx {
 }
 
 const Ctx = createContext<NotifCtx | null>(null);
-const KEY = 'studobmen.notifications';
-
-function load(): AppNotification[] {
-  try { const r = JSON.parse(localStorage.getItem(KEY) ?? 'null'); return Array.isArray(r) ? r : INIT_NOTIFICATIONS; }
-  catch { return INIT_NOTIFICATIONS; }
-}
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<AppNotification[]>(load);
-
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch { /* noop */ } }, [items]);
+  const { user } = useAuth();
+  const [items, setItems] = usePersistentState<AppNotification[]>(
+    userKey(user?.id, 'notifications'),
+    () => INIT_NOTIFICATIONS,
+    (r) => (Array.isArray(r) ? (r as AppNotification[]) : null),
+  );
 
   const push = useCallback((n: NewNotif) =>
-    setItems((p) => [{ id: uid('n'), createdAt: Date.now(), read: false, ...n }, ...p].slice(0, 60)), []);
-
-  const markRead = useCallback((id: string) => setItems((p) => p.map((x) => (x.id === id ? { ...x, read: true } : x))), []);
-  const markAllRead = useCallback(() => setItems((p) => p.map((x) => ({ ...x, read: true }))), []);
+    setItems((p) => [{ id: uid('n'), createdAt: Date.now(), read: false, ...n }, ...p].slice(0, 60)), [setItems]);
+  const markRead = useCallback((id: string) => setItems((p) => p.map((x) => (x.id === id ? { ...x, read: true } : x))), [setItems]);
+  const markAllRead = useCallback(() => setItems((p) => p.map((x) => ({ ...x, read: true }))), [setItems]);
   const markByThread = useCallback((threadId: string) =>
-    setItems((p) => p.map((x) => (x.threadId === threadId ? { ...x, read: true } : x))), []);
-  const clear = useCallback(() => setItems([]), []);
+    setItems((p) => p.map((x) => (x.threadId === threadId ? { ...x, read: true } : x))), [setItems]);
+  const clear = useCallback(() => setItems([]), [setItems]);
 
-  const unread = useMemo(() => items.filter((i) => !i.read).length, [items]);
-  const value: NotifCtx = { items, unread, push, markRead, markAllRead, markByThread, clear };
+  const value = useMemo<NotifCtx>(() => ({
+    items, unread: items.filter((i) => !i.read).length, push, markRead, markAllRead, markByThread, clear,
+  }), [items, push, markRead, markAllRead, markByThread, clear]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CATEGORIES } from '../data/mock';
 import { CONDITIONS } from '../utils/condition';
@@ -30,7 +30,16 @@ export function CreateListingForm({ initial }: Props) {
   const [images, setImages] = useState<string[]>(initial?.images ?? (initial?.image ? [initial.image] : []));
   const [photoMsg, setPhotoMsg] = useState<string | null>(null);
   const [busyPhotos, setBusyPhotos] = useState(false);
-  const [checked, setChecked] = useState(false); // «пройдено AI»
+  const [titleTouched, setTitleTouched] = useState(false);
+  const [saved, setSaved] = useState<Status | null>(null); // после сохранения показываем баннер и уходим на «Мои объявления»
+  // Редактирование уже опубликованного/забронированного объявления не должно менять его статус
+  const keepStatus = editing && !!initial && initial.status !== 'draft';
+
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => nav('/my-listings'), 1200); // даём увидеть баннер
+    return () => clearTimeout(t);
+  }, [saved, nav]);
 
   // Несколько файлов за раз. Каждый проверяем и превращаем в сжатый data-URL (см. utils/image.ts):
   // blob-ссылки не переживают перезагрузку страницы, из-за чего фото «пропадали» из каталога.
@@ -63,9 +72,12 @@ export function CreateListingForm({ initial }: Props) {
   };
 
   const addressErr = address.trim() ? null : 'Укажите адрес передачи';
+  const titleErr = title.trim().length >= 3 ? null : 'Название — минимум 3 символа';
 
   const submit = (status: Status) => {
-    if (addressErr) { setAddressTouched(true); return; } // адрес обязателен и для черновика
+    if (addressErr) setAddressTouched(true);
+    if (titleErr && status !== 'draft') setTitleTouched(true); // черновик можно сохранить и без названия
+    if (addressErr || (titleErr && status !== 'draft')) return;  // адрес обязателен и для черновика
     const input: NewListingInput = {
       title: title.trim() || 'Без названия',
       description: description.trim(),
@@ -75,8 +87,7 @@ export function CreateListingForm({ initial }: Props) {
     };
     if (editing && initial) ctx.update(initial.id, input);
     else ctx.add(input);
-    setChecked(true);
-    setTimeout(() => nav('/my-listings'), 1200); // даём увидеть баннер проверки
+    setSaved(status);
   };
 
   return (
@@ -85,8 +96,11 @@ export function CreateListingForm({ initial }: Props) {
         <span className="tag">Шаг 1 из 1</span></div>
 
       <label className="field">Название товара или услуги*
-        <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder="Учебник по физике (Иродов) + методичка ТПУ" />
+        <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} onBlur={() => setTitleTouched(true)}
+          placeholder="Учебник по физике (Иродов) + методичка ТПУ" aria-invalid={titleTouched && !!titleErr && !!title}
+          aria-describedby={titleTouched && titleErr ? 'title-err' : undefined} />
         <small className="muted">{title.length}/80</small>
+        {titleTouched && titleErr && title.trim() !== '' && <small id="title-err" className="field__err" role="alert">{titleErr}</small>}
       </label>
 
       <label className="field">Описание
@@ -130,7 +144,7 @@ export function CreateListingForm({ initial }: Props) {
       <div className="field">Фотографии товара
         <div className="photos">
           {images.map((src, n) => (
-            <figure className="photos__item" key={`${n}-${src.length}`}>
+            <figure className="photos__item" key={n}>
               <img src={src} alt={`Фото ${n + 1}`} />
               {n === 0 && <span className="photos__cover">Обложка</span>}
               <button type="button" className="photos__rm" onClick={() => removePhoto(n)} aria-label={`Удалить фото ${n + 1}`}><Icon name="x" size={14} /></button>
@@ -148,15 +162,21 @@ export function CreateListingForm({ initial }: Props) {
         {photoMsg && <small className="field__err" role="alert">{photoMsg}</small>}
       </div>
 
-      {checked && (
-        <div className="ai-ok"><b>МГНОВЕННО · AI‑проверка ТПУ пройдена успешно</b>
-          <small>Текст корректен, запрещённые предметы и нарушения распорядка не обнаружены.</small></div>
+      {saved && (
+        <div className="ai-ok" role="status">
+          <b>{saved === 'draft' ? 'Черновик сохранён' : saved === 'moderation' ? 'Объявление отправлено на модерацию' : 'Изменения сохранены'}</b>
+          {saved === 'moderation' && <small>После проверки студсоветом оно появится в каталоге.</small>}
+        </div>
       )}
 
       <div className="form__actions">
         <button className="btn btn--outline" onClick={() => nav(-1)}>Отмена</button>
-        <button className="btn btn--outline" disabled={checked} onClick={() => submit('draft')}>Сохранить черновик</button>
-        <button className="btn btn--green" disabled={checked} onClick={() => submit('moderation')}>Опубликовать в кампусе</button>
+        {keepStatus && initial ? (
+          <button className="btn btn--green" disabled={!!saved} onClick={() => submit(initial.status)}>Сохранить изменения</button>
+        ) : (<>
+          <button className="btn btn--outline" disabled={!!saved} onClick={() => submit('draft')}>Сохранить черновик</button>
+          <button className="btn btn--green" disabled={!!saved} onClick={() => submit('moderation')}>Опубликовать в кампусе</button>
+        </>)}
       </div>
     </section>
   );
