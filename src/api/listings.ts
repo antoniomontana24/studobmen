@@ -10,7 +10,7 @@ export async function fetchListings(f: Filters): Promise<ListingsPage> {
   const q = f.search.trim().toLowerCase();
   const rows = MOCK.filter((l) =>
     (!f.categories.length || f.categories.includes(l.category)) &&
-    l.price >= f.priceMin && l.price <= f.priceMax &&
+    l.price >= f.priceMin && (f.priceMax === null || l.price <= f.priceMax) &&
     (!f.offerTypes.length || f.offerTypes.includes(l.offerType)) &&
     conditionMatches(f.conditions, l.condition) &&
     (!f.onlyAvailable || l.status !== 'reserved') &&
