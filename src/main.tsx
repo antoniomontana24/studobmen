@@ -2,7 +2,6 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
-import { CartProvider } from './context/CartContext';
 import { FavoritesProvider } from './context/FavoriteContext';
 import './styles/styles.css';
 import { ListingsProvider } from './context/ListingsContext';
@@ -15,7 +14,6 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter basename="/studobmen">
       <AuthProvider>
-      <CartProvider>
         <FavoritesProvider>
           <NotificationsProvider>
             <ListingsProvider>
@@ -27,7 +25,6 @@ createRoot(document.getElementById('root')!).render(
             </ListingsProvider>
           </NotificationsProvider>
         </FavoritesProvider>
-      </CartProvider>
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>,

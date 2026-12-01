@@ -1,5 +1,4 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { useCart } from '../context/CartContext';
 import { useChat } from '../context/ChatContext';
 import { useFavorites } from '../context/FavoriteContext';
 import { ChatWidget } from './ChatWidget';
@@ -13,7 +12,6 @@ function Count({ n }: { n: number }) {
 
 export function Layout() {
   const chat = useChat();
-  const cart = useCart();
   const favorites = useFavorites();
   const nav = useNavigate();
   const { pathname } = useLocation();
@@ -37,12 +35,12 @@ export function Layout() {
               value={params.get('q') ?? ''} onChange={(e) => onSearch(e.target.value)} />
           </label>
 
-          <Link className="btn btn--green header__add" to="/my-listings/new"><Icon name="plus" size={18} /><span>Подать объявление</span></Link>
+          <Link className="btn btn--green header__add header__add--header" to="/my-listings/new"><Icon name="plus" size={18} /><span>Подать объявление</span></Link>
 
           <nav className="header__nav" aria-label="Основное меню">
+            <Link className="btn btn--green header__add header__add--mobile" to="/my-listings/new" aria-label="Подать объявление" title="Подать объявление"><Icon name="plus" size={18} /></Link>
             <NavLink className="iconbtn" to="/my-listings" aria-label="Мои объявления" title="Мои объявления"><Icon name="list" /></NavLink>
             <NavLink className="iconbtn" to="/favorites" aria-label="Избранное" title="Избранное"><Icon name="heart" /><Count n={favorites.items.length} /></NavLink>
-            <NavLink className="iconbtn" to="/cart" aria-label="Корзина" title="Корзина"><Icon name="cart" /><Count n={cart.items.length} /></NavLink>
             <NotificationBell />
             <NavLink className="iconbtn" to="/chats" aria-label="Сообщения" title="Сообщения"><Icon name="message" /><Count n={chat.unread} /></NavLink>
           </nav>

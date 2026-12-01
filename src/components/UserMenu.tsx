@@ -19,7 +19,7 @@ export function UserMenu() {
 
   const [first, second] = user.name.split(' ');
   const shortName = second ? `${first} ${second[0]}.` : first;
-  const active = mine.filter((m) => m.status === 'available' || m.status === 'bookable').length;
+  const active = mine.filter((m) => m.status === 'available').length;
   const reservations = mine.filter((m) => m.status === 'reserved').length;
 
   return (

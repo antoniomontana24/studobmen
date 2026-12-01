@@ -37,7 +37,7 @@ export default function ChatsPage() {
   return (
     <>
       <nav className="crumbs"><Link to="/">Каталог</Link> / Чаты</nav>
-      <h1 className="cart-title">Сообщения <span className="tag">{threads.length} {plural(threads.length, ['диалог', 'диалога', 'диалогов'])}</span></h1>
+      <h1 className="page-title">Сообщения <span className="tag">{threads.length} {plural(threads.length, ['диалог', 'диалога', 'диалогов'])}</span></h1>
       {threads.length === 0 && <p className="state">Диалогов нет. Напишите продавцу с карточки товара.</p>}
       <div className="chat-list">
         {threads.map((t) => {

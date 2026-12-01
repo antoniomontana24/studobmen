@@ -71,7 +71,7 @@ export function ListingsProvider({ children }: { children: ReactNode }) {
   if (!user) return -1; // доступно только после входа
   const id = Date.now();
   const listing: Listing = { ...input, id, createdAt: Date.now(),
-    seller: { name: user.name, rating: 4.85, reviews: 14, institute: user.institute } };
+    seller: { name: user.name, rating: 4.85, reviews: 14 } };
   setDelta((d) => ({ ...d, created: [listing, ...d.created] }));
   notif.push({ type: 'moderation',
     title: input.status === 'draft' ? 'Черновик сохранён' : 'Отправлено на модерацию',
@@ -84,6 +84,7 @@ const updateStatus = (id: number, status: Status) => {
   update(id, { status });
   const map: Partial<Record<Status, [string, string]>> = {
     available:  ['Объявление активно', 'Прошло модерацию и видно покупателям в каталоге'],
+    reserved:   ['Объявление забронировано', 'Покупатели не смогут начать новый чат по этому объявлению'],
     draft:      ['Снято с публикации', 'Возвращено в черновики'],
     moderation: ['Отправлено на модерацию', 'Проверка студсоветом, ~5 минут'],
   };

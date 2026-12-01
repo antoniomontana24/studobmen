@@ -1,7 +1,6 @@
 /* Listing detail page */
 .detail { display: grid; grid-template-columns: 1fr 380px; gap: 16px; align-items: start; margin-top: 8px; }
 .detail__main, .detail__side { display: grid; gap: 16px; }
-.detail__side { position: sticky; top: calc(var(--header-h) + 12px); }
 .gallery, .panel, .buybox, .seller-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
 .panel { display: grid; gap: 12px; }
 .panel h2 { margin: 0; font-size: 18px; }
@@ -22,10 +21,10 @@
 .buybox__price strong { font-size: 30px; margin-right: 8px; }
 .buybox__row { display: flex; gap: 8px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
 .buybox__row .btn { min-width: 0; }
-.buybox .btn { padding: 12px; }
+.buybox .btn { height: 44px; min-height: 44px; padding: 12px; border-radius: var(--r-sm); }
 .seller-card { display: grid; gap: 12px; }
-.seller-card .group__head { padding: 0; background: none; }
+.seller-card__head { display: flex; align-items: center; gap: 10px; }
 .seller-card__info { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
 .review { background: var(--bg); border-radius: 10px; padding: 12px; display: grid; gap: 4px; }
 .review p { margin: 0; }
-@media (max-width: 900px) { .detail { grid-template-columns: 1fr; } .detail__side { position: static; } }
+@media (max-width: 900px) { .detail { grid-template-columns: 1fr; } }

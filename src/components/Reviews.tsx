@@ -46,7 +46,7 @@ export function Reviews({ listingId, listingTitle, seller, rating, reviews }: Pr
     try {
       const r = await submitReview(listingId, {
         stars, text: text.trim(), author: me,
-        unit: `${user.institute} • ${user.dorm}`, subject: listingTitle,
+        unit: user.dorm, subject: listingTitle,
       });
       setMine((cur) => [r, ...cur]);
       setStars(0); setText(''); setTouched(false);

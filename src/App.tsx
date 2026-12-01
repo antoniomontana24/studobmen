@@ -1,5 +1,4 @@
-import { Route, Routes, useNavigate } from 'react-router-dom';
-import { CartPage } from './pages/CartPage';
+import { Route, Routes } from 'react-router-dom';
 import FavoritesPage from './pages/FavoritePage';
 import { Layout } from './components/Layout';
 import CatalogPage from './pages/CatalogPage';
@@ -11,11 +10,6 @@ import NotificationsPage from './pages/NotificationsPage';
 import LoginPage from './pages/LoginPage';
 import { RequireAuth } from './context/AuthContext';
 
-function CartRoute() {
-  const nav = useNavigate();
-  return <CartPage onBack={() => nav('/')} />;
-}
-
 export default function App() {
   return (
     <Routes>
@@ -23,7 +17,6 @@ export default function App() {
       <Route element={<RequireAuth />}>
       <Route element={<Layout />}>
         <Route index element={<CatalogPage />} />
-        <Route path="cart" element={<CartRoute />} />
         <Route path="chats" element={<ChatsPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="favorites" element={<FavoritesPage />} />

@@ -7,7 +7,6 @@ import { Icon, Placeholder } from './Icon';
 
 const BADGE: Record<Status, [string, string]> = {
   available: ['АКТИВНО', 'badge--active'],
-  bookable:  ['ДОСТУПНО', 'badge--active'],
   reserved:  ['БРОНЬ',   'badge--hold'],
   moderation:['МОДЕРАЦИЯ','badge--mod'],
   sold:      ['ПРОДАНО', 'badge--sold'],
@@ -32,11 +31,11 @@ function Row({ l }: { l: Listing }) {
           {editable && <button className="btn btn--ghost" onClick={() => nav(`/my-listings/new?edit=${l.id}`)}>Редактировать</button>}
           {l.status === 'draft' && <button className="btn btn--green" onClick={() => ctx.updateStatus(l.id, 'moderation')}>Отправить на модерацию</button>}
           {l.status === 'moderation' && <>
-            <button className="btn btn--green" onClick={() => ctx.updateStatus(l.id, 'available')}>Принять (демо)</button>
             <button className="btn btn--ghost" onClick={() => ctx.updateStatus(l.id, 'draft')}>Вернуть в черновики</button>
           </>}
           {l.status === 'available' && <button className="btn btn--ghost" onClick={() => ctx.updateStatus(l.id, 'draft')}>Снять с публикации</button>}
-          {l.status === 'reserved' && <button className="btn btn--ghost" onClick={() => ctx.updateStatus(l.id, 'available')}>Отменить бронь</button>}
+          {l.status === 'available' && <button className="btn btn--ghost" onClick={() => ctx.updateStatus(l.id, 'reserved')}>Забронировать</button>}
+          {l.status === 'reserved' && <button className="btn btn--ghost" onClick={() => ctx.updateStatus(l.id, 'available')}>Снять бронь</button>}
           <button className="link link--danger" onClick={() => ctx.remove(l.id)}><Icon name="trash" size={15} />Удалить</button>
         </div>
       </div>

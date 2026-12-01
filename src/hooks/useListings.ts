@@ -4,7 +4,7 @@ import { useListingsData } from '../context/ListingsContext';
 import type { Filters } from '../types';
 import { conditionMatches } from '../utils/condition';
 
-const PUBLISHED = new Set(['available', 'reserved', 'bookable']);
+const PUBLISHED = new Set(['available', 'reserved']);
 
 export function useListings(filters: Filters) {
   const { all } = useListingsData();

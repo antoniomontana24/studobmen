@@ -1,13 +1,12 @@
 export type OfferType = 'sale' | 'rent' | 'free';
 export type Condition = 'new' | 'used';
-export type Status = 'available' | 'reserved' | 'bookable'| 'moderation' | 'sold' | 'draft'; 
+export type Status = 'available' | 'reserved' | 'moderation' | 'sold' | 'draft';
 export type SortKey = 'new' | 'cheap' | 'expensive';
 
 export interface Seller {
   name: string;
   rating: number;
   reviews: number;
-  institute: string;
 }
 
 export interface Listing {
@@ -100,7 +99,6 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  institute: string;
   dorm: string;
   room: string;
 }
