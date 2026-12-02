@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>СТУДОБМЕН</title>
+    <script>
+      // GitHub Pages не умеет SPA-маршруты: /studobmen/listing/3 отдаёт 404.
+      // Перенаправляем на /studobmen/?/listing/3 — index.html вернёт нормальный адрес через history.replaceState.
+      var segmentCount = 1; // 1 — сайт лежит в подпапке (username.github.io/studobmen/)
+      var l = window.location;
+      l.replace(
+        l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +
+        l.pathname.split('/').slice(0, 1 + segmentCount).join('/') + '/?/' +
+        l.pathname.slice(1).split('/').slice(segmentCount).join('/').replace(/&/g, '~and~') +
+        (l.search ? '&' + l.search.slice(1).replace(/&/g, '~and~') : '') +
+        l.hash
+      );
+    </script>
+  </head>
+  <body></body>
+</html>
